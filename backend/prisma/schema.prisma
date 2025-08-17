@@ -1,0 +1,68 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          String     @id @default(cuid())
+  name        String
+  email       String     @unique
+  password    String
+  image       String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  submissions UserCode[]
+}
+
+model Tag {
+  id          Int       @id @default(autoincrement())
+  name        String
+  description String
+  problems    Problem[]
+}
+
+model Problem {
+  id                 Int          @id @default(autoincrement())
+  title              String
+  slug               String       @unique
+  description        String
+  difficulty         String
+  acceptance         Float
+  example_test_cases Json //{input: string, output: string}
+  constraints        Json
+  status             String       @default("unsolved")
+  time_limit         Float
+  memory_limit       Float
+  submissions        UserCode[]
+  tags               Tag[]
+  ProblemTag         ProblemTag[]
+}
+
+model ProblemTag {
+  id        Int     @id @default(autoincrement())
+  problem   Problem @relation(fields: [problemId], references: [id])
+  problemId Int
+  tagId     Int
+}
+
+model UserCode {
+  id              Int      @id @default(autoincrement())
+  user            User     @relation(fields: [userId], references: [id])
+  userId          String
+  code            String   @db.Text
+  language        String
+  problem         Problem  @relation(fields: [problemId], references: [id])
+  problemId       Int
+  status          String   @default("pending")
+  correct_cases   Int      @default(0)
+  incorrect_cases Int      @default(0)
+  execution_time  Float?
+  memory_used     Int?
+  result          String?
+  error_message   String?  @db.Text
+  submission_time DateTime @default(now())
+}

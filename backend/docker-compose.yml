@@ -1,0 +1,65 @@
+version: "3.8"
+
+services:
+  sqs:
+    image: softwaremill/elasticmq
+    container_name: code-sqs
+    ports:
+      - "9324:9324"
+      - "9325:9325"
+    environment:
+      - SQS_ENDPOINT_URL=http://code-sqs:9324 
+      - AWS_REGION=us-east-1
+      - AWS_ACCESS_KEY_ID=test1234
+      - AWS_SECRET_ACCESS_KEY=test
+    volumes:
+      - sqs_data:/data
+      - ./elasticmq.conf:/opt/elasticmq.conf
+
+  s3:
+    image: minio/minio
+    container_name: code-s3
+    ports:
+      - "9000:9000"  # S3 API
+      - "9001:9001"  # MinIO Console
+    environment:
+      MINIO_ROOT_USER: test
+      MINIO_ROOT_PASSWORD: test1234
+    command: server /data --console-address ":9001"
+    volumes:
+      - s3_data:/data
+
+  s3-create-bucket:
+    image: minio/mc
+    depends_on:
+      - s3
+    volumes:
+      - ./sample-test-cases:/sample-test-cases
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        until mc alias set local http://s3:9000 test test1234; do
+          echo "waiting for minio..."
+          sleep 2
+        done
+        mc mb --ignore-existing local/test || true
+        mc policy set public local/test
+        mc cp /sample-test-cases/sum-of-two-numbers.txt local/test/sum-of-two-numbers.txt
+
+  postgres:
+    image: postgres:16
+    container_name: code-postgres
+    ports:
+      - "5433:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: code-craft
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+# Named volumes
+volumes:
+  sqs_data:
+  s3_data:
+  postgres_data:

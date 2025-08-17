@@ -1,0 +1,89 @@
+/* Custom scrollbar styles for WebKit browsers */
+::-webkit-scrollbar {
+  width: 12px;
+}
+
+::-webkit-scrollbar-track {
+  background: hsl(var(--card));
+}
+
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--muted-foreground));
+  border-radius: 6px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--foreground));
+}
+
+.editor-container {
+  @apply flex-1 overflow-hidden;
+  background: hsl(var(--card));
+}
+
+.cm-theme {
+  height: 100% !important;
+}
+
+.cm-editor {
+  font-family: 'Fira Code', monospace;
+  height: 100% !important;
+  color: hsl(var(--card-foreground));
+  background-color: hsl(var(--card)) !important;
+}
+
+.cm-focused {
+  outline: none !important;
+}
+
+.cm-line {
+  padding: 0 8px;
+  line-height: 1.6;
+}
+
+.cm-gutters {
+  background-color: hsl(var(--card)) !important;
+  border: none !important;
+  color: hsl(var(--muted-foreground));
+}
+
+.cm-activeLineGutter {
+  background-color: hsl(var(--primary)) !important;
+  color: hsl(var(--primary-foreground)) !important;
+}
+
+.cm-activeLine {
+  background-color: hsl(var(--card)) !important;
+}
+
+.cm-selectionBackground {
+  background-color: hsl(var(--primary) / 0.2) !important;
+}
+
+.cm-cursor {
+  border-left: 2px solid hsl(var(--primary)) !important;
+}
+
+.cm-matchingBracket {
+  color: hsl(var(--accent-foreground)) !important;
+  background-color: hsl(var(--accent) / 0.2);
+}
+
+.tabs {
+  display: flex;
+  border-bottom: 1px solid hsl(var(--border));
+  margin-bottom: 1rem;
+}
+
+.tab {
+  padding: 0.5rem 1rem;
+  border: none;
+  background: none;
+  cursor: pointer;
+  color: hsl(var(--muted-foreground));
+}
+
+.tab.active {
+  border-bottom: 2px solid hsl(var(--primary));
+  color: hsl(var(--primary));
+}
