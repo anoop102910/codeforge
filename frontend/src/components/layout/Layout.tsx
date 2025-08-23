@@ -8,12 +8,9 @@ export const Layout = () => {
         <nav className="container flex h-16 items-center justify-between">
           <Link to="/" className="flex items-center gap-2">
             <div className="h-6 w-6 rounded-md bg-primary" aria-hidden />
-            <span className="font-display text-lg">CodeCraft</span>
+            <span className="font-display text-lg">CodeForge</span>
           </Link>
           <div className="hidden md:flex items-center gap-6 text-sm text-muted-foreground">
-            <Link to="#features" className="story-link">
-              Features
-            </Link>
             <Link to="/problems" className="story-link">
               Problems
             </Link>

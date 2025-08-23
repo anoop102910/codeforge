@@ -47,7 +47,7 @@ const Register = () => {
       <nav className="absolute top-0 left-0 right-0 z-10 p-6">
         <div className="flex justify-between items-center max-w-7xl mx-auto">
           <Link to="/" className="text-2xl font-display font-bold text-foreground">
-            CodeCraft
+            CodeForge
           </Link>
           <div className="flex gap-4">
             <Button variant="ghost" asChild>

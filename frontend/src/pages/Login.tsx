@@ -13,7 +13,6 @@ import {
 } from '@/components/ui/card';
 import { Eye, EyeOff } from 'lucide-react';
 import loginBg from '@/assets/login-bg.jpg';
-import { apiService } from '@/services/api.service';
 import { useToast } from '@/components/ui/use-toast';
 import { api } from '@/lib/api';
 
@@ -61,7 +60,7 @@ const Login = () => {
       <nav className="absolute top-0 left-0 right-0 z-10 p-6">
         <div className="flex justify-between items-center max-w-7xl mx-auto">
           <Link to="/" className="text-2xl font-display font-bold text-foreground">
-            CodeCraft
+            CodeForge
           </Link>
           <div className="flex gap-4">
             <Button variant="ghost" asChild>
@@ -84,7 +83,7 @@ const Login = () => {
           <div className="absolute inset-0 bg-gradient-to-br from-primary/90 to-accent/90" />
           <div className="relative z-10 flex flex-col justify-center h-full p-12 text-white">
             <h1 className="text-5xl font-display font-bold mb-6 leading-tight">
-              Welcome Back to CodeArena
+              Welcome Back to CodeForge
             </h1>
             <p className="text-xl leading-relaxed opacity-90 max-w-md">
               Continue your coding journey. Compete in contests, solve challenging problems, and
