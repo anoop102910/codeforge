@@ -1,52 +1,10 @@
 import child_process from 'child_process';
 import { ExecutionError, TimeLimitExceeded } from '../utils/error.js';
 import { DockerPool } from './dockerpool.js';
+import { getCommand } from '../utils/command.js';
+import Dockerode from 'dockerode';
 
 export const supportedLangs = ['python', 'js', 'cpp', 'java'];
-
-export const runner: Record<string, string> = {
-  python: 'python_runner',
-  js: 'js_runner',
-  cpp: 'cpp_runner',
-  java: 'java_runner',
-};
-
-const getCommand = (fileName: string): Record<string, string[]> => {
-  return {
-    python: ['python3', '/app/codes/' + fileName],
-    java: [
-      'javac',
-      '/app/codes/' + fileName,
-      '&&',
-      'java',
-      '-cp',
-      '/app',
-      fileName.replace('.java', ''),
-    ],
-    cpp: [
-      'g++',
-      '/app/codes/' + fileName,
-      '-o',
-      '/app/codes/' + fileName,
-      '&&',
-      '/app/codes/' + fileName,
-    ],
-    javascript: ['node', '/app/codes/' + fileName],
-    ruby: ['ruby', '/app/codes/' + fileName],
-    go: ['go', 'run', '/app/codes/' + fileName],
-    csharp: [
-      'dotnet',
-      'build',
-      '/app/codes/' + fileName.replace('.csproj', ''),
-      '&&',
-      'dotnet',
-      'run',
-      '--project',
-      '/app/codes/' + fileName.replace('.csproj', ''),
-    ],
-    php: ['php', '/app/codes/' + fileName],
-  };
-};
 
 interface TestCase {
   input: string;
@@ -60,14 +18,15 @@ interface CodeResponse {
 
 export class RunCodeService {
   dockerpool;
+  dockerode;
   constructor(dockerpool: DockerPool) {
     console.log('RunCodeService registered');
     this.dockerpool = dockerpool;
+    this.dockerode = new Dockerode();
   }
 
   private result(data: string, testCases: TestCase[]) {
     const exp_outputs = data
-      // .toString("utf-8")
       .trim()
       .split('\n')
       .filter((output) => output.length > 0);
@@ -88,24 +47,24 @@ export class RunCodeService {
     return { c, w };
   }
 
-  runCode = (testCases: TestCase[], fileName: string, lang: string): Promise<CodeResponse> =>
+  async execCode(testCases: TestCase[], fileName: string, lang: string): Promise<CodeResponse> {
     new Promise((resolve, reject) => {
-      const dockerProcess = this.dockerpool.getDockerPool(lang);
-      if (!dockerProcess) return;
+      const containerId = this.dockerpool.getContainerId(lang);
+      if (!containerId) return;
 
-      const command = ['exec', '-i', dockerProcess.id, ...getCommand(fileName)[lang]];
+      const command = ['exec', '-i', containerId, ...getCommand(fileName)[lang]];
       console.log(command);
 
       const child = child_process.spawn('docker', command);
 
       let fullOutput = '';
 
-      child.stdout.on('data', (data) => {
-        fullOutput += data.toString('utf-8');
+      child.stdout.on('data', (chunk) => {
+        fullOutput += chunk.toString('utf-8');
       });
 
       child.stderr.on('data', (data) => {
-        console.log(data.toString('utf-8'));
+        console.log('Code Execution error: ', data.toString('utf-8'));
         reject(new ExecutionError(data.toString('utf-8')));
       });
 
@@ -115,7 +74,7 @@ export class RunCodeService {
           return reject(new ExecutionError(stderrData || "Unknown Execution Error"));
         } */
 
-        this.dockerpool.returnDockerProcess(dockerProcess, lang);
+        this.dockerpool.releaseDockerContainer({ lang, containerId });
         resolve(this.result(fullOutput, testCases));
       });
 
@@ -126,4 +85,5 @@ export class RunCodeService {
 
       child.stdin.end();
     });
+  }
 }

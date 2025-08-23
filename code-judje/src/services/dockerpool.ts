@@ -1,8 +1,8 @@
 import * as child_process from 'child_process';
 import { randomUUID } from 'crypto';
-import { runner } from './runcode';
-
-let dockerPoolClass: DockerPool;
+import { dockerImage } from '../contants';
+import Dockerode from 'dockerode';
+import { buildImage, imageExists } from '../utils/dockerode';
 
 interface LanguageWorkerPoolConfig {
   lang: string;
@@ -10,109 +10,88 @@ interface LanguageWorkerPoolConfig {
 }
 
 export class DockerPool {
-  private dockerPool: Record<string, { id: string; pid: number }[]> = {
+  private static instance: DockerPool;
+  private dockerode!: Dockerode;
+  private containerIdsForLang: Record<string, string[]> = {
     python: [],
     js: [],
     cpp: [],
     java: [],
   };
-  private dockerPoolAll: { id: string; pid: number }[] = [];
 
   constructor() {
-    console.log('Dockerpool registered');
-    if (dockerPoolClass) return dockerPoolClass;
+    this.dockerode = new Dockerode({ host: '127.0.0.1', port: 2375 });
   }
+
+  // static getInstance(): DockerPool {
+  //   if (!DockerPool.instance) {
+  //     DockerPool.instance = new DockerPool();
+  //   }
+  //   return DockerPool.instance;
+  // }
 
   async initializeDockerPool(args: LanguageWorkerPoolConfig[]): Promise<void> {
-    console.log('Dockerpool initialized');
     await this.createDockerPool(args);
-    dockerPoolClass = this;
+    DockerPool.instance = this;
+    console.log('Dockerpool initialized');
   }
-
-  private createDockerContainer = (
-    id: string,
-    dockerImage: string,
-    lang: string
-  ): Promise<{ id: string; pid: number; lang: string }> => {
-    return new Promise((resolve, reject) => {
-      console.log('creating new docker container');
-      const dockerProcess = child_process.spawn('docker', [
-        'run',
-        '-d',
-        '-v',
-        `${process.cwd()}/src/codes:/app/codes`,
-        '--name',
-        id,
-        dockerImage,
-        'sleep',
-        'infinity',
-      ]);
-
-      let output = '';
-
-      dockerProcess.stdout.on('data', (data) => {
-        output += data.toString();
-      });
-
-      dockerProcess.stderr.on('data', (data) => {
-        console.error(`Docker stderr: ${data}`);
-      });
-
-      dockerProcess.on('close', (code) => {
-        if (code === 0) {
-          const containerId = output.trim();
-          console.log('docker container created with ID:', containerId);
-          resolve({ id, pid: dockerProcess.pid || 0, lang });
-        } else {
-          reject(new Error(`Docker container creation failed with code ${code}`));
-        }
-      });
-
-      dockerProcess.on('error', (error) => {
-        console.log('Failed to create docker container', error);
-        reject(error);
-      });
-    });
-  };
 
   private async createDockerPool(args: LanguageWorkerPoolConfig[]): Promise<void> {
-    const promises: Promise<{ id: string; pid: number; lang: string }>[] = [];
+    console.log('creating docker pool');
+    args.map(async ({ lang, workers }) => {
+      // check if images exsits for this coding lang if not then build one
+      if (!(await imageExists(this.dockerode, dockerImage[lang]))) {
+        console.log(`Image ${dockerImage[lang]} does not exist`);
+        const dockerFilePath = `${process.cwd()}/src/docker_images/${lang}`;
 
-    args.map(({ lang, workers }) => {
+        await buildImage(this.dockerode, dockerFilePath, dockerImage[lang]);
+
+        console.log(`Image ${dockerImage[lang]} built successfully`);
+      } else {
+        console.log(`Image ${dockerImage[lang]} already exists`);
+      }
+
       for (let i = 0; i < workers; i++) {
         const id = randomUUID();
-        promises.push(this.createDockerContainer(id, runner[lang], lang));
+        const container = await this.dockerode.createContainer({
+          Image: dockerImage[lang],
+          name: id,
+          Tty: true,
+          Cmd: ['sleep', 'infinity'],
+          HostConfig: {
+            Binds: [`${process.cwd()}/codes/:/app/codes/`],
+          },
+        });
+
+        this.containerIdsForLang[lang].push(container.id);
+
+        await container.start();
+        console.log('Container started for image', dockerImage[lang], 'having id', id);
       }
     });
-
-    const results = await Promise.all(promises);
-    results.map((result) => {
-      this.dockerPool[result.lang].push({ ...result });
-    });
-    this.dockerPoolAll.push(...results);
   }
 
-  getDockerPool(lang: string) {
-    console.log('getDockerPool');
-    return this.dockerPool[lang].length > 0 ? this.dockerPool[lang].pop() : null;
+  getContainerId(lang: string) {
+    return this.containerIdsForLang[lang].length > 0 ? this.containerIdsForLang[lang].pop() : null;
   }
 
-  returnDockerProcess(process: { id: string; pid: number }, lang: string) {
-    this.dockerPool[lang].push(process);
+  async releaseDockerContainer({ lang, containerId }: { lang: string; containerId: string }) {
+    const container = this.dockerode.getContainer(containerId);
+    try {
+      await container.inspect();
+      this.containerIdsForLang[lang].push(containerId);
+      console.log('Container released for image', dockerImage[lang], 'having id', containerId);
+    } catch (error) {
+      console.error('Container not found:', error);
+      return;
+    }
   }
 
   async removeAllContainers() {
-    const promises = this.dockerPoolAll.map((container) => {
-      return new Promise((resolve, reject) => {
-        child_process.exec(`docker rm -f ${container.id}`, (error) => {
-          if (error) console.log('Error remove docker container', error);
-          else {
-            console.log('docker container removed', container.id);
-          }
-          resolve(undefined);
-        });
+    Object.values(this.containerIdsForLang)
+      .flat()
+      .map((containerId: string) => {
+        this.dockerode.getContainer(containerId).remove({ force: true });
       });
-    });
-    await Promise.all(promises);
   }
 }
